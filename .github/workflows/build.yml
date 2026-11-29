@@ -10,6 +10,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Detect mod folder
+        id: detect
+        run: |
+          FILE=$(find . -name build.gradle -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/build/*' | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "No build.gradle found in repo"
+            exit 1
+          fi
+          DIR=$(dirname "$FILE")
+          echo "Found mod at: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,9 +32,10 @@ jobs:
           gradle-version: 8.1.1
 
       - name: Build jar
+        working-directory: ${{ steps.detect.outputs.dir }}
         run: gradle jar reobfJar --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: giantmonster-jar
-          path: build/libs/*.jar
+          path: ${{ steps.detect.outputs.dir }}/build/libs/*.jar
