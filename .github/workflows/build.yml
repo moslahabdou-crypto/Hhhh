@@ -1,41 +1,30 @@
-name: Build Jar
-
-on:
-  push:
-  workflow_dispatch:
-
+name: Build jar
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Detect mod folder
-        id: detect
-        run: |
-          FILE=$(find . -name build.gradle -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/build/*' | head -n 1)
-          if [ -z "$FILE" ]; then
-            echo "No build.gradle found in repo"
-            exit 1
-          fi
-          DIR=$(dirname "$FILE")
-          echo "Found mod at: $DIR"
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: 8.1.1
-
-      - name: Build jar
-        working-directory: ${{ steps.detect.outputs.dir }}
-        run: gradle jar reobfJar --no-daemon
-
+          gradle-version: '8.1.1'
+      - name: Build
+        run: |
+          mkdir -p src_unzipped
+          for z in GiantMonster*.zip; do [ -f "$z" ] && unzip -o -q "$z" -d src_unzipped; done
+          SEARCH=.
+          [ -n "$(find src_unzipped -name settings.gradle | head -n 1)" ] && SEARCH=src_unzipped
+          DIR=$(dirname "$(find "$SEARCH" -name settings.gradle -not -path '*/.git/*' | head -n 1)")
+          echo "Mod folder: $DIR"
+          cd "$DIR"
+          gradle build --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
       - uses: actions/upload-artifact@v4
         with:
-          name: giantmonster-jar
-          path: ${{ steps.detect.outputs.dir }}/build/libs/*.jar
+          name: giantmonster-forge-jar
+          path: out/*.jar
